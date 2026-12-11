@@ -106,7 +106,7 @@ public class YayinServisi extends Service implements Durum.Dinleyici {
         new Thread(() -> {
             String sonuc;
             try {
-                sonuc = Sunucu.baslat(klasor, istenenPort, istenenLan, tur);
+                sonuc = Sunucu.baslat(getApplicationContext(), klasor, istenenPort, istenenLan, tur);
             } catch (Throwable e) {
                 Log.e(ETIKET, "python başlatma hatası", e);
                 sonuc = "{\"ok\":false,\"hata\":\"" + String.valueOf(e.getMessage())
@@ -196,7 +196,7 @@ public class YayinServisi extends Service implements Durum.Dinleyici {
             tor = null;
         }
         try {
-            Sunucu.durdur();
+            Sunucu.durdur(getApplicationContext());
         } catch (Throwable yoksay) {
             // python henüz yüklenmemiş olabilir
         }

@@ -122,6 +122,24 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
             }
         });
         guncelle();
+        pythonIsit();
+    }
+
+    /** Python çalışma zamanını arka planda hazırlar (ilk yayın gecikmesin). */
+    private void pythonIsit() {
+        new Thread(() -> {
+            try {
+                Sunucu.hazirla(getApplicationContext());
+            } catch (Throwable e) {
+                final String hata = "Python başlatılamadı: " + e.getMessage();
+                ana.post(() -> {
+                    if (Durum.hata == null || Durum.hata.isEmpty()) {
+                        Durum.hata = hata;
+                        guncelle();
+                    }
+                });
+            }
+        }, "python-isit").start();
     }
 
     @Override
