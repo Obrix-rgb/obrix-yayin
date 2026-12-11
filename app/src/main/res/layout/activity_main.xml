@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0e1116"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/uygulama_adi"
+                android:textColor="#d7dee7"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/surum"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#5b6672"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="HTML ya da Python kodunu yaz (veya dosya seç). Yayınla'ya bas; uygulama Tor'da açmak isteyip istemediğini sorar."
+            android:textColor="#8b98a8"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/ad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="#161b22"
+            android:hint="Site adı (ör. kisisel-sayfam)"
+            android:inputType="text"
+            android:maxLines="1"
+            android:padding="12dp"
+            android:textColor="#d7dee7"
+            android:textColorHint="#5b6672"
+            android:textSize="15sp" />
+
+        <Spinner
+            android:id="@+id/tur"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#161b22"
+            android:padding="8dp" />
+
+        <EditText
+            android:id="@+id/kod"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#161b22"
+            android:fontFamily="monospace"
+            android:gravity="top|start"
+            android:hint="&lt;!doctype html&gt;&#10;&lt;h1&gt;Merhaba&lt;/h1&gt;&#10;&#10;— ya da —&#10;&#10;from flask import Flask&#10;app = Flask(__name__)&#10;@app.route('/')&#10;def ana(): return 'Merhaba'"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:minLines="12"
+            android:padding="12dp"
+            android:scrollbars="vertical"
+            android:textColor="#d7dee7"
+            android:textColorHint="#46505c"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/dosya"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Dosya seç"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/ornek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Örnek"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/kayitli"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Kayıtlı"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/temizle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Temizle"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/lan"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Yerel ağa da aç (aynı Wi-Fi)"
+                android:textColor="#8b98a8"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/port"
+                android:layout_width="90dp"
+                android:layout_height="wrap_content"
+                android:background="#161b22"
+                android:hint="8080"
+                android:inputType="number"
+                android:maxLength="5"
+                android:padding="8dp"
+                android:textColor="#d7dee7"
+                android:textColorHint="#5b6672"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/yayinla"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#1f6feb"
+            android:text="Yayınla ▶"
+            android:textColor="#ffffff"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="18dp"
+            android:background="#26303b" />
+
+        <TextView
+            android:id="@+id/durum"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Sunucu kapalı"
+            android:textColor="#8b98a8"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/linkler"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:autoLink="web"
+            android:fontFamily="monospace"
+            android:textColor="#58a6ff"
+            android:textIsSelectable="true"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/kopyala"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Kopyala"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/paylas"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Paylaş"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/torla"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Tor'da aç"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/durdur"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Durdur"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/tarayici"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Tarayıcıda aç"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/yenionion"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="Yeni onion adresi"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/gunluk"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:fontFamily="monospace"
+            android:textColor="#46505c"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

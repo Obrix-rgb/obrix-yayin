@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="uygulama_adi">Obrix Yayın</string>
+
+    <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0e1116</item>
+        <item name="android:colorBackground">#0e1116</item>
+        <item name="android:colorPrimary">#1f6feb</item>
+        <item name="android:colorAccent">#58a6ff</item>
+        <item name="android:textColorPrimary">#d7dee7</item>
+        <item name="android:textColorSecondary">#8b98a8</item>
+        <item name="android:textColorHint">#5b6672</item>
+        <item name="android:statusBarColor">#0e1116</item>
+        <item name="android:navigationBarColor">#0e1116</item>
+    </style>
+</resources>

@@ -1,0 +1,81 @@
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Python 3.11 (Chaquopy buildPython)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: libtor.so (Orbot'tan)
+        run: sh tools/libtor-indir.sh
+
+      - name: Python modül testleri
+        run: |
+          set -euo pipefail
+          pip install flask
+          python tools/test_sunucu.py
+
+      - name: APK derle
+        env:
+          BUILD_PYTHON: python3
+        run: gradle --no-daemon assembleRelease
+
+      - name: Sürüm oku
+        id: surum
+        run: |
+          set -euo pipefail
+          V=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+          echo "surum=$V" >> "$GITHUB_OUTPUT"
+          echo "sürüm: $V"
+
+      - name: APK'yı yeniden adlandır
+        run: |
+          set -euo pipefail
+          V="${{ steps.surum.outputs.surum }}"
+          mkdir -p cikti
+          cp app/build/outputs/apk/release/app-release.apk "cikti/Obrix-Yayin-$V.apk"
+          ls -l cikti
+
+      - name: Yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.surum.outputs.surum }}
+          name: Obrix Yayın ${{ steps.surum.outputs.surum }}
+          files: cikti/*.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: Yapıt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: cikti/*.apk
+          if-no-files-found: warn
