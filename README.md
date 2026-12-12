@@ -15,7 +15,7 @@ Hesap yok, sunucu yok, reklam yok. Kod cihazdan çıkmaz.
 | | |
 |---|---|
 | Paket | `dev.obrix.yayin` |
-| Sürüm | **2.1.0** (versionCode 4) |
+| Sürüm | **2.2.0** (versionCode 5) |
 | APK | ~26 MB, `arm64-v8a` + `armeabi-v7a` |
 | minSdk / target | 24 (Android 7) / 34 (Android 14) |
 | Python | CPython **3.11** gömülü (Chaquopy 17.2.0) + **Flask** |
@@ -36,6 +36,9 @@ Hesap yok, sunucu yok, reklam yok. Kod cihazdan çıkmaz.
 4. **Kopyala / Paylaş / Tarayıcıda aç / Durdur** ve sonradan **Tor'da aç** ya da
    **Yeni onion adresi** (kimliği sıfırlar).
 5. Yayınladığın her kod **kayıtlı kodlar** listesine düşer (son 30), tek dokunuşla geri gelir.
+6. **Depolama · tutulan dosyalar** ekranı cihazda ne varsa gösterir: site kodun (`site/`), tor kimliği
+   ve `.onion` adresi (`tor/hs/`), loglar, önbellek — boyutlarıyla; klasörlere girilir, dosya silinir,
+   önbellek tek dokunuşla boşaltılır.
 
 Site **ön plan servisi** olarak çalışır: uygulamayı arka plana atsan, ekranı kapatsan da yayın
 sürer. Bildirimden "Durdur" ile kapatılır.
@@ -62,6 +65,7 @@ Yalnız **ARM** cihazlar (neredeyse tüm telefonlar). x86 emülatörde Python ç
 | `TorYonetici` | `libtor.so` sürecini başlatır, kendi `torrc`'sini yazar, onion adresini bekler |
 | `Durum` | Servisten arayüze paylaşılan durum (port, onion, hata, log) |
 | `Kayitlar` | Kayıtlı kod parçacıkları (SharedPreferences, en fazla 30) |
+| `Depolama` | Cihazda tutulan dosyalar: boyut hesabı, listeleme, silme, önbellek boşaltma |
 | `YerelAg` | Wi-Fi IPv4 adresi |
 
 ### Python tarafı (`yayin_sunucu.py`)

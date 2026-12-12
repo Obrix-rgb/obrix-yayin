@@ -57,6 +57,10 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
     private Button kayitliDugmesi;
     private Button tarayiciDugmesi;
     private Button yenionionDugmesi;
+    private Button depolamaDugmesi;
+
+    /** Depolama tarayıcısında "yukarı" yığını. */
+    private final java.util.ArrayDeque<File> gezinme = new java.util.ArrayDeque<>();
 
     private SharedPreferences tercihler;
     private final Handler ana = new Handler(Looper.getMainLooper());
@@ -86,6 +90,7 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
         kayitliDugmesi = findViewById(R.id.kayitli);
         tarayiciDugmesi = findViewById(R.id.tarayici);
         yenionionDugmesi = findViewById(R.id.yenionion);
+        depolamaDugmesi = findViewById(R.id.depolama);
 
         ArrayList<String> turler = new ArrayList<>();
         turler.add("Otomatik algıla");
@@ -257,6 +262,7 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
         kayitliDugmesi.setOnClickListener(v -> kayitliGoster());
         tarayiciDugmesi.setOnClickListener(v -> tarayicidaAc());
         yenionionDugmesi.setOnClickListener(v -> yeniOnionSor());
+        depolamaDugmesi.setOnClickListener(v -> depolamaGoster());
         findViewById(R.id.ornek).setOnClickListener(v -> {
             String mevcut = kodKutusu.getText().toString().trim();
             String[] secenekler = {"HTML örneği", "Python örneği (Flask)",
@@ -527,6 +533,94 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
                 })
                 .setNegativeButton("Vazgeç", null)
                 .show();
+    }
+
+    // ------------------------------------------------------------ v2.2: depolama
+    private void depolamaGoster() {
+        gezinme.clear();
+        depolamaAc(getFilesDir());
+    }
+
+    private void depolamaAc(final File dizin) {
+        final java.util.List<File> icerik = Depolama.icerik(dizin);
+        final String[] satirlar = new String[icerik.size()];
+        for (int i = 0; i < icerik.size(); i++) {
+            File f = icerik.get(i);
+            satirlar[i] = Depolama.etiket(f) + "   ·   " + Depolama.boyut(Depolama.toplam(f));
+        }
+
+        StringBuilder baslik = new StringBuilder("Depolama · ")
+                .append(Depolama.boyut(Depolama.toplam(getFilesDir()) + Depolama.toplam(getCacheDir())));
+        String onion = TorYonetici.onionOku(this);
+        if (!onion.isEmpty()) {
+            baslik.append("\nonion: ").append(onion);
+        }
+        baslik.append("\n").append(kisaYol(dizin));
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(baslik.toString())
+                .setNegativeButton("Kapat", null);
+
+        if (satirlar.length == 0) {
+            b.setMessage("Bu klasör boş.");
+        } else {
+            b.setItems(satirlar, (d, i) -> {
+                File secilen = icerik.get(i);
+                if (secilen.isDirectory()) {
+                    gezinme.push(dizin);
+                    depolamaAc(secilen);
+                } else {
+                    dosyaSor(secilen, dizin);
+                }
+            });
+        }
+        if (!gezinme.isEmpty()) {
+            b.setPositiveButton("↑ Yukarı", (d, w) -> depolamaAc(gezinme.pop()));
+        }
+        b.setNeutralButton("Önbelleği boşalt", (d, w) -> {
+            long silinen = Depolama.bosalt(getCacheDir());
+            Toast.makeText(this, "Önbellek boşaltıldı: " + Depolama.boyut(silinen),
+                    Toast.LENGTH_SHORT).show();
+            depolamaAc(dizin);
+        });
+        b.show();
+    }
+
+    private void dosyaSor(final File dosya, final File dizin) {
+        String bilgi = "Yol: " + kisaYol(dosya) + "\n"
+                + "Boyut: " + Depolama.boyut(Depolama.toplam(dosya))
+                + (dosya.isFile() ? "\nDeğişti: " + new java.text.SimpleDateFormat(
+                "dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+                .format(new java.util.Date(dosya.lastModified())) : "");
+        if (dosya.getName().endsWith(".onion") || dosya.getName().equals("hostname")) {
+            bilgi += "\n\nBu dosya .onion kimliğinin adresidir; silinirse adres değişir.";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(dosya.getName())
+                .setMessage(bilgi)
+                .setPositiveButton("Sil", (d, w) -> new AlertDialog.Builder(this)
+                        .setTitle("Silinsin mi?")
+                        .setMessage(dosya.getName() + " kalıcı olarak silinecek. Geri alınamaz.")
+                        .setPositiveButton("Evet, sil", (d2, w2) -> {
+                            long boy = Depolama.sil(dosya);
+                            Toast.makeText(this, "Silindi: " + Depolama.boyut(boy),
+                                    Toast.LENGTH_SHORT).show();
+                            depolamaAc(dizin);
+                        })
+                        .setNegativeButton("Vazgeç", null)
+                        .show())
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    /** Uzun yolları "…/site/app.py" gibi kısaltır. */
+    private String kisaYol(File f) {
+        String kok = getFilesDir().getAbsolutePath();
+        String yol = f.getAbsolutePath();
+        if (yol.startsWith(kok)) {
+            yol = "…" + yol.substring(kok.length());
+        }
+        return yol;
     }
 
     // ------------------------------------------------------------ arayüz
