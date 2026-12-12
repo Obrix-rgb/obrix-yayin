@@ -587,30 +587,193 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
     }
 
     private void dosyaSor(final File dosya, final File dizin) {
+        final boolean metin = Depolama.metinMi(dosya);
         String bilgi = "Yol: " + kisaYol(dosya) + "\n"
                 + "Boyut: " + Depolama.boyut(Depolama.toplam(dosya))
                 + (dosya.isFile() ? "\nDeğişti: " + new java.text.SimpleDateFormat(
                 "dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
                 .format(new java.util.Date(dosya.lastModified())) : "");
+        if (!metin && dosya.isFile()) {
+            bilgi += "\n\nBu dosya metin olarak açılamıyor"
+                    + (dosya.length() > Depolama.METIN_SINIR ? " (1 MB'tan büyük)." : " (ikili dosya).");
+        }
         if (dosya.getName().endsWith(".onion") || dosya.getName().equals("hostname")) {
             bilgi += "\n\nBu dosya .onion kimliğinin adresidir; silinirse adres değişir.";
         }
-        new AlertDialog.Builder(this)
-                .setTitle(dosya.getName())
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(dosya.getName() + "  ·  " + Depolama.boyut(dosya.length()))
                 .setMessage(bilgi)
-                .setPositiveButton("Sil", (d, w) -> new AlertDialog.Builder(this)
-                        .setTitle("Silinsin mi?")
-                        .setMessage(dosya.getName() + " kalıcı olarak silinecek. Geri alınamaz.")
-                        .setPositiveButton("Evet, sil", (d2, w2) -> {
-                            long boy = Depolama.sil(dosya);
-                            Toast.makeText(this, "Silindi: " + Depolama.boyut(boy),
-                                    Toast.LENGTH_SHORT).show();
-                            depolamaAc(dizin);
-                        })
-                        .setNegativeButton("Vazgeç", null)
-                        .show())
-                .setNegativeButton("Kapat", null)
+                .setPositiveButton("Sil", (d, w) -> silSor(dosya, dizin))
+                .setNegativeButton("Kapat", null);
+
+        final boolean siteKodu = metin && dosya.getAbsolutePath()
+                .startsWith(Depolama.siteDizini(this).getAbsolutePath());
+        if (siteKodu) {
+            // site kodu: burada düzenle ya da ana ekrandaki büyük editöre al
+            b.setNeutralButton("Düzenle", (d, w) -> dosyaDuzenle(dosya, dizin));
+            b.setItems(new String[]{"Önizle", "Düzenle", "Ana koda yükle", "Sil"},
+                    (d, i) -> {
+                        if (i == 0) {
+                            onizle(dosya, dizin);
+                        } else if (i == 1) {
+                            dosyaDuzenle(dosya, dizin);
+                        } else if (i == 2) {
+                            kodaYukle(dosya);
+                        } else {
+                            silSor(dosya, dizin);
+                        }
+                    });
+        } else if (metin) {
+            b.setNeutralButton("Düzenle", (d, w) -> dosyaDuzenle(dosya, dizin));
+            b.setItems(new String[]{"Önizle", "Düzenle", "Sil"},
+                    (d, i) -> {
+                        if (i == 0) {
+                            onizle(dosya, dizin);
+                        } else if (i == 1) {
+                            dosyaDuzenle(dosya, dizin);
+                        } else {
+                            silSor(dosya, dizin);
+                        }
+                    });
+        }
+        b.show();
+    }
+
+    private void silSor(final File dosya, final File dizin) {
+        new AlertDialog.Builder(this)
+                .setTitle("Silinsin mi?")
+                .setMessage(dosya.getName() + " kalıcı olarak silinecek. Geri alınamaz.")
+                .setPositiveButton("Evet, sil", (d2, w2) -> {
+                    long boy = Depolama.sil(dosya);
+                    Toast.makeText(this, "Silindi: " + Depolama.boyut(boy),
+                            Toast.LENGTH_SHORT).show();
+                    depolamaAc(dizin);
+                })
+                .setNegativeButton("Vazgeç", null)
                 .show();
+    }
+
+    /** Salt okunur önizleme (düzenlemeden bakmak için). */
+    private void onizle(final File dosya, final File dizin) {
+        String metin = Depolama.oku(dosya);
+        if (metin == null) {
+            Toast.makeText(this, "Okunamadı", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(metin);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextSize(12f);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(28, 20, 28, 20);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        String baslik = dosya.getName() + "  ·  " + Depolama.boyut(dosya.length())
+                + "  ·  " + metin.split("\n", -1).length + " satır";
+        new AlertDialog.Builder(this)
+                .setTitle(baslik)
+                .setView(sv)
+                .setPositiveButton("Kapat", null)
+                .setNeutralButton("Düzenle", (d, w) -> dosyaDuzenle(dosya, dizin))
+                .show();
+    }
+
+    /** Dosya içeriğini ana ekrandaki büyük editöre alır. */
+    private void kodaYukle(File dosya) {
+        String metin = Depolama.oku(dosya);
+        if (metin == null) {
+            Toast.makeText(this, "Okunamadı", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        kodKutusu.setText(metin);
+        if (dosya.getName().endsWith(".py")) {
+            turSecici.setSelection(0);   // otomatik: betik mi WSGI mi kendisi anlar
+        } else {
+            turSecici.setSelection(1);
+        }
+        kaydet();
+        Toast.makeText(this, "Kod yüklendi — Yayınla ile yeniden başlatabilirsin",
+                Toast.LENGTH_LONG).show();
+    }
+
+    // ------------------------------------------------------------ v2.3: dosya düzenleyici
+    private void dosyaDuzenle(final File dosya, final File dizin) {
+        final String icerik = Depolama.oku(dosya);
+        if (icerik == null) {
+            Toast.makeText(this, "Dosya okunamadı", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final EditText editor = new EditText(this);
+        editor.setText(icerik);
+        editor.setSelection(0);
+        editor.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setTypeface(android.graphics.Typeface.MONOSPACE);
+        editor.setTextSize(13f);
+        editor.setPadding(28, 20, 28, 20);
+        editor.setMinLines(8);
+        editor.setHorizontallyScrolling(true);
+
+        android.widget.ScrollView kaydirici = new android.widget.ScrollView(this);
+        kaydirici.addView(editor, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        String baslik = dosya.getName() + "  ·  " + Depolama.boyut(dosya.length());
+        new AlertDialog.Builder(this)
+                .setTitle(baslik)
+                .setView(kaydirici)
+                .setPositiveButton("Kaydet", (d, w) -> kaydet(dosya, editor.getText().toString(), dizin))
+                .setNeutralButton("Kopyala", (d, w) -> {
+                    ClipboardManager pano =
+                            (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    pano.setPrimaryClip(ClipData.newPlainText(dosya.getName(), icerik));
+                    Toast.makeText(this, "İçerik kopyalandı", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+    }
+
+    private void kaydet(final File dosya, String yeni, final File dizin) {
+        final String eski = Depolama.oku(dosya);
+        if (eski != null && eski.equals(yeni)) {
+            Toast.makeText(this, "Değişiklik yok", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!Depolama.yaz(dosya, yeni)) {
+            Toast.makeText(this, "Yazılamadı (izin yok mu?)", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String ad = dosya.getName();
+        boolean siteDosyasi = dosya.getAbsolutePath()
+                .startsWith(Depolama.siteDizini(this).getAbsolutePath());
+        boolean yayinda = Durum.sunucuCalisiyor;
+        Toast.makeText(this, "Kaydedildi: " + Depolama.boyut((long) yeni.length()),
+                Toast.LENGTH_SHORT).show();
+
+        if (ad.equals("hostname")) {
+            Toast.makeText(this, "Dikkat: hostname elle değiştirildi — geçersiz olabilir",
+                    Toast.LENGTH_LONG).show();
+        } else if (siteDosyasi && yayinda) {
+            final String[] secenek = {"Yeniden başlat", "Olduğu gibi bırak"};
+            new AlertDialog.Builder(this)
+                    .setTitle("Yayın sürüyor")
+                    .setMessage("Site kodu değişti. Değişikliğin geçerli olması için yayını "
+                            + "yeniden başlatmak gerekir (betikler için şart, HTML için dosya "
+                            + "yenilenince yeter).")
+                    .setPositiveButton(secenek[0], (d, w) -> {
+                        YayinServisi.baslat(this, Depolama.siteDizini(this).getAbsolutePath(),
+                                turOku(), portOku(), yerelAgKutusu.isChecked(), Durum.torIstendi);
+                        Toast.makeText(this, "Yeniden başlatılıyor…", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton(secenek[1], null)
+                    .show();
+        }
+        if (dizin != null) {
+            depolamaAc(dizin);
+        }
     }
 
     /** Uzun yolları "…/site/app.py" gibi kısaltır. */

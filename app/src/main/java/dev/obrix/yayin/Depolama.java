@@ -10,6 +10,15 @@ import java.util.List;
 /** Cihazda tutulan dosyalar: listeleme, boyut hesaplama, silme. */
 public final class Depolama {
 
+    /** Düzenleyicide açılacak en büyük dosya (1 MB). */
+    public static final long METIN_SINIR = 1024 * 1024;
+
+    private static final String[] METIN_UZANTILAR = {
+            ".html", ".htm", ".css", ".js", ".mjs", ".json", ".py", ".txt", ".md",
+            ".xml", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".csv", ".log",
+            ".sh", ".bat", ".sql", ".svg",
+    };
+
     private Depolama() {
     }
 
@@ -94,6 +103,66 @@ public final class Depolama {
             return f.getAbsolutePath();
         }
         return (f.isDirectory() ? "📁 " : "📄 ") + ad;
+    }
+
+    /**
+     * Metin olarak açılabilir mi? (bilinen metin uzantıları ya da içinde NUL yok)
+     */
+    public static boolean metinMi(File f) {
+        if (f == null || !f.isFile() || f.length() > METIN_SINIR) {
+            return false;
+        }
+        String ad = f.getName().toLowerCase(java.util.Locale.US);
+        for (String uzanti : METIN_UZANTILAR) {
+            if (ad.endsWith(uzanti)) {
+                return true;
+            }
+        }
+        // uzantı tanınmıyorsa içine bak: NUL baytı varsa ikili dosyadır
+        try (java.io.FileInputStream g = new java.io.FileInputStream(f)) {
+            byte[] tampon = new byte[2048];
+            int n = g.read(tampon);
+            for (int i = 0; i < n; i++) {
+                if (tampon[i] == 0) {
+                    return false;
+                }
+            }
+            return n > 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** Dosyayı metin olarak okur; okunamazsa null. */
+    public static String oku(File f) {
+        try (java.io.FileInputStream g = new java.io.FileInputStream(f)) {
+            java.io.ByteArrayOutputStream c = new java.io.ByteArrayOutputStream();
+            byte[] tampon = new byte[8192];
+            int n;
+            while ((n = g.read(tampon)) > 0) {
+                c.write(tampon, 0, n);
+            }
+            return new String(c.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** Metni dosyaya yazar; başarılıysa true. */
+    public static boolean yaz(File f, String metin) {
+        try {
+            File ust = f.getParentFile();
+            if (ust != null && !ust.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                ust.mkdirs();
+            }
+            try (java.io.FileOutputStream c = new java.io.FileOutputStream(f)) {
+                c.write(metin.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
     }
 
     /**
