@@ -15,7 +15,7 @@ Hesap yok, sunucu yok, reklam yok. Kod cihazdan çıkmaz.
 | | |
 |---|---|
 | Paket | `dev.obrix.yayin` |
-| Sürüm | **2.0.0** (versionCode 2) |
+| Sürüm | **2.1.0** (versionCode 4) |
 | APK | ~26 MB, `arm64-v8a` + `armeabi-v7a` |
 | minSdk / target | 24 (Android 7) / 34 (Android 14) |
 | Python | CPython **3.11** gömülü (Chaquopy 17.2.0) + **Flask** |
@@ -26,8 +26,8 @@ Hesap yok, sunucu yok, reklam yok. Kod cihazdan çıkmaz.
 
 ## Ne yapar
 
-1. **Kod gir** — HTML sayfası ya da Python (Flask / WSGI `application`) kodu. Kutucuğa yaz,
-   "Dosya seç" ile `.html`/`.py` yükle, ya da "Örnek" ile hazır kod al.
+1. **Kod gir** — HTML sayfası, Python (Flask / WSGI `application`) ya da **kendi sunucusunu açan Python betiği**
+   (`if __name__ == "__main__"`). Kutucuğa yaz, "Dosya seç" ile `.html`/`.py` yükle, ya da "Örnek" ile hazır kod al.
 2. **Yayınla ▶** — uygulama **"Tor'da aç / Yalnız yerel / Vazgeç"** diye sorar.
 3. Site cihazda açılır:
    - `127.0.0.1:PORT` — yalnız telefonun kendisi
@@ -75,6 +75,12 @@ Tek bir modül, yalnız standart kütüphane:
   aranır. Bulunan nesne **WSGI** olarak çağrılır — Flask, Bottle, ham `application(environ,
   start_response)` hepsi aynı yoldan çalışır. Uygulama hata verirse tarayıcıda **tam traceback
   sayfası** gösterilir.
+- **betik modu** (2.1): kod kendi HTTP sunucusunu açıyorsa (örn. `http.server`, `socketserver`)
+  betik `__main__` olarak çalıştırılır. Uygulama `PORT` / `HOST` / `OBRIX_YAYIN_PORT` ortam
+  değişkenlerini verir; betik bu portu yok sayıp kendi portuna bağlanırsa **gerçek port**
+  (`socketserver.TCPServer.__init__` sarmalanarak) yakalanır ve bağlantılar o porta kurulur.
+  "Durdur" betiğin kendi sunucusunu da kapatır. 25 sn içinde port açılmazsa anlaşılır hata +
+  betiğin traceback'i gösterilir.
 
 ### Tor
 

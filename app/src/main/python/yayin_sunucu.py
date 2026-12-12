@@ -3,17 +3,21 @@
 Chaquopy ile uygulamanın sürecinde çalışır. Java tarafı `baslat()` çağırır,
 sunucu arka plan iş parçacığında açılır ve JSON döner.
 
-Desteklenen iki mod:
+Desteklenen modlar:
   * statik : klasördeki dosyaları servis eder (index.html varsayılan, SPA geri dönüşü)
   * python : klasördeki .py dosyasındaki WSGI/Flask uygulamasını servis eder
+  * betik  : "if __name__ == '__main__'" ile kendi sunucusunu açan betiği çalıştırır
+             (PORT/HOST ortam değişkenleri verilir, dinlediği port otomatik bulunur)
 
 Yalnızca standart kütüphane kullanılır (Flask varsa onun nesnesi WSGI olarak çağrılır).
 """
 import io
 import json
 import os
+import re
 import sys
 import threading
+import time
 import traceback
 import urllib.parse
 from collections import deque
@@ -329,6 +333,198 @@ def _uygulama_yukle(klasor):
                   "app / application / create_app bulunamadı")
 
 
+# ---------------------------------------------------------------- betik modu
+_MAIN_KALIBI = re.compile(r"""__name__\s*==\s*['"]__main__['"]""")
+
+_betik_globals = None
+_betik_iplik = None
+
+
+def betik_dosyasi(klasor):
+    """`if __name__ == "__main__"` içeren .py dosyasını seçer (app.py/main.py önce)."""
+    try:
+        adlar = sorted(os.listdir(klasor))
+    except OSError:
+        return None
+    adaylar = []
+    for ad in adlar:
+        if not ad.endswith(".py"):
+            continue
+        try:
+            with open(os.path.join(klasor, ad), "r", encoding="utf-8", errors="replace") as f:
+                metin = f.read(300000)
+        except OSError:
+            continue
+        if _MAIN_KALIBI.search(metin):
+            adaylar.append(ad)
+    if not adaylar:
+        # hiçbiri __main__ değilse tek .py varsa onu dene
+        adaylar = [a for a in adlar if a.endswith(".py")]
+        if len(adaylar) != 1:
+            return None
+    adaylar.sort(key=lambda f: (
+        f not in ("app.py", "main.py", "server.py", "sunucu.py", "site.py"), f))
+    return adaylar[0]
+
+
+def _wsgi_izleri(klasor):
+    """Klasörde Flask/WSGI/fastAPI izleri var mı? (gereksiz import'u önlemek için)"""
+    anahtarlar = ("def application(", "= Flask(", "Flask(__name__)", "= FastAPI(",
+                  "def create_app(", "= Bottle(", "= Sanic(")
+    try:
+        adlar = sorted(os.listdir(klasor))
+    except OSError:
+        return False
+    for ad in adlar:
+        if not ad.endswith(".py"):
+            continue
+        try:
+            with open(os.path.join(klasor, ad), "r", encoding="utf-8", errors="replace") as f:
+                metin = f.read(300000)
+        except OSError:
+            continue
+        if any(k in metin for k in anahtarlar):
+            return True
+    return False
+
+
+def _dinlenen_portlar():
+    """Bu sürecin dinlediği TCP portları.
+
+    /proc/net/tcp Android 9+ ve birçok sandbox'ta erişilemez; bu yüzden
+    port, betiğin kurduğu sunucu nesnesinden yakalanır (_yama_basla).
+    """
+    return set() if not _port_kayit.get("port") else {_port_kayit["port"]}
+
+
+_port_kayit = {"port": 0, "sunucular": []}
+_yamalar = []
+
+
+def _yama_basla():
+    """socketserver.TCPServer.__init__'i sarıp bağlanan portu ve sunucu nesnesini kaydeder."""
+    global _yamalar
+    _port_kayit["port"] = 0
+    _port_kayit["sunucular"] = []
+    if _yamalar:
+        return
+    try:
+        import socketserver
+        ozgun = socketserver.TCPServer.__init__
+
+        def yeni(self, adres, *a, **k):
+            ozgun(self, adres, *a, **k)
+            try:
+                _port_kayit["port"] = int(self.server_address[1])
+                _port_kayit["sunucular"].append(self)
+            except Exception:  # noqa: BLE001
+                pass
+
+        socketserver.TCPServer.__init__ = yeni
+        _yamalar.append((socketserver.TCPServer, "__init__", ozgun))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _yama_bitir():
+    global _yamalar
+    for sinif, ad, ozgun in _yamalar:
+        try:
+            setattr(sinif, ad, ozgun)
+        except Exception:  # noqa: BLE001
+            pass
+    _yamalar = []
+
+
+def _baglanabilir(port):
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=0.6):
+            return True
+    except OSError:
+        return False
+
+
+def _betik_calistir(klasor, dosya, host, port):
+    """Betiği __main__ olarak çalıştırır. (gerçek_port, hata) döndürür."""
+    global _betik_globals, _betik_iplik
+    yol = os.path.join(klasor, dosya)
+    try:
+        with open(yol, "r", encoding="utf-8", errors="replace") as f:
+            kaynak = f.read()
+    except OSError as e:
+        return 0, "Betik okunamadı: %s" % e
+
+    # betiklerin çoğu PORT/HOST ortam değişkenini okur
+    os.environ["PORT"] = str(port)
+    os.environ["HOST"] = host
+    os.environ["OBRIX_YAYIN_PORT"] = str(port)
+
+    g = {"__name__": "__main__", "__file__": yol, "__doc__": None,
+         "__package__": None, "__spec__": None, "__loader__": None}
+    _betik_globals = g
+    kod = compile(kaynak, yol, "exec")
+    _yama_basla()
+
+    def kos():
+        try:
+            exec(kod, g)
+        except SystemExit:
+            pass
+        except BaseException:  # noqa: BLE001
+            ayrinti = traceback.format_exc()
+            _kaydet("BETİK HATASI: " + ayrinti.strip().splitlines()[-1][:200])
+            _durum["betik_hata"] = ayrinti[-1500:]
+
+    _betik_iplik = threading.Thread(target=kos, daemon=True, name="obrix-yayin-betik")
+    _betik_iplik.start()
+
+    bitis = time.time() + 25
+    bulunan = 0
+    try:
+        while time.time() < bitis:
+            yakalanan = _port_kayit.get("port") or 0
+            if yakalanan and _baglanabilir(yakalanan):
+                bulunan = yakalanan
+                break
+            if _baglanabilir(port):
+                bulunan = port
+                break
+            if not _betik_iplik.is_alive():
+                break
+            time.sleep(0.2)
+    finally:
+        _yama_bitir()
+    return bulunan, None
+
+
+def _betik_durdur():
+    """Betiğin kendi http sunucusunu kapatmayı dener."""
+    _yama_bitir()
+    # 1) yakalanan sunucu nesneleri (main() içinde yerel değişkende olsalar bile)
+    for sunucu in list(_port_kayit.get("sunucular") or []):
+        try:
+            sunucu.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            sunucu.server_close()
+        except Exception:  # noqa: BLE001
+            pass
+    _port_kayit["sunucular"] = []
+    # 2) modül globallerinde sunucu benzeri nesne kaldıysa
+    g = _betik_globals
+    if not g:
+        return
+    for deger in list(g.values()):
+        if hasattr(deger, "shutdown") and hasattr(deger, "server_close"):
+            try:
+                deger.shutdown()        # başka iş parçacığından çağrılmalı
+                deger.server_close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
 # ---------------------------------------------------------------- dış arayüz
 def _port_dene(baslangic, son=None, host="127.0.0.1"):
     import socket
@@ -357,10 +553,11 @@ def baslat(klasor, port, lan, tur):
     klasor : site dosyalarının bulunduğu dizin
     port   : tercih edilen port (0 → otomatik)
     lan    : True ise 0.0.0.0 (yerel ağ), False ise 127.0.0.1
-    tur    : "oto" | "html" | "python"
+    tur    : "oto" | "html" | "python" | "betik"
     """
-    global _sunucu, _iplik
+    global _sunucu, _iplik, _betik_globals
     durdur()
+    _betik_globals = None
     try:
         klasor = os.path.abspath(klasor)
         if not os.path.isdir(klasor):
@@ -373,10 +570,39 @@ def baslat(klasor, port, lan, tur):
         host = "0.0.0.0" if lan else "127.0.0.1"
         port = _port_dene(int(port or 8080), None, host)
 
-        if tur == "python":
+        uygulama = None
+        ad = ""
+        if tur == "python" and _wsgi_izleri(klasor):
+            # sadece çerçeve izleri varsa import et (betiklerin yan etkilerini tekrarlamayalım)
             uygulama, ad = _uygulama_yukle(klasor)
-            if uygulama is None:
-                return json.dumps({"ok": False, "hata": "Python uygulaması bulunamadı — " + ad})
+
+        if tur in ("python", "betik") and uygulama is None:
+            # WSGI uygulaması yok → kendi sunucusunu açan bir betik olabilir
+            dosya = betik_dosyasi(klasor)
+            if not dosya:
+                return json.dumps({"ok": False, "hata": (
+                    "Python uygulaması bulunamadı — app / application / create_app yok "
+                    "ve kendi sunucusunu açan bir betik de yok. "
+                    "(Flask/WSGI nesnesi tanımla ya da if __name__ == '__main__' bloğu kullan)")},
+                    ensure_ascii=False)
+            gercek, hata = _betik_calistir(klasor, dosya, host, port)
+            if hata:
+                return json.dumps({"ok": False, "hata": hata}, ensure_ascii=False)
+            if not gercek:
+                ayrinti = _durum.get("betik_hata") or ""
+                return json.dumps({"ok": False, "hata": (
+                    "%s 25 sn içinde bir portta dinlemeye başlamadı. "
+                    "Kod PORT/HOST ortam değişkenlerini okuyor mu?\n%s" % (dosya, ayrinti))},
+                    ensure_ascii=False)
+            port = gercek
+            modul = "betik"
+            ad = dosya
+            _durum.update(calisiyor=True, port=port, tur=modul, hata=None, uygulama=ad)
+            _kaydet("betik açıldı: %s:%d" % (host, port))
+            return json.dumps({"ok": True, "port": port, "tur": modul,
+                               "uygulama": ad}, ensure_ascii=False)
+
+        if uygulama is not None:
             WsgiIsleyici.uygulama = uygulama
             WsgiIsleyici.modul_adi = ad
             isleyici = WsgiIsleyici
@@ -393,7 +619,7 @@ def baslat(klasor, port, lan, tur):
                                   daemon=True, name="obrix-yayin-sunucu")
         _iplik.start()
         _durum.update(calisiyor=True, port=port, tur=modul, hata=None,
-                      uygulama=(ad if tur == "python" else klasor))
+                      uygulama=(ad if tur in ("python", "betik") else klasor))
         _kaydet("sunucu açıldı: %s:%d (%s)" % (host, port, modul))
         return json.dumps({"ok": True, "port": port, "tur": modul,
                            "uygulama": _durum["uygulama"]}, ensure_ascii=False)
@@ -407,6 +633,7 @@ def baslat(klasor, port, lan, tur):
 def durdur():
     """Sunucuyu kapatır."""
     global _sunucu, _iplik
+    _betik_durdur()
     try:
         if _sunucu is not None:
             _sunucu.shutdown()

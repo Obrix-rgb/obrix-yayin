@@ -210,6 +210,66 @@ def main():
         except ImportError:
             print("flask yok — test atlandı")
 
+        # ---------------------------------------------------------- betik modu
+        print("betik modu (kendi sunucusu)")
+        k7 = os.path.join(kok, "betik")
+        os.makedirs(k7, exist_ok=True)
+        with open(os.path.join(k7, "app.py"), "w") as f:
+            f.write(
+                "import os\n"
+                "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n"
+                "PORT = int(os.environ.get('PORT', '8080'))\n"
+                "HOST = os.environ.get('HOST', '0.0.0.0')\n"
+                "class I(BaseHTTPRequestHandler):\n"
+                "    def do_GET(self):\n"
+                "        g = b'betik-ok'\n"
+                "        self.send_response(200)\n"
+                "        self.send_header('Content-Length', str(len(g)))\n"
+                "        self.end_headers()\n"
+                "        self.wfile.write(g)\n"
+                "    def log_message(self, *a):\n"
+                "        pass\n"
+                "def main():\n"
+                "    ThreadingHTTPServer((HOST, PORT), I).serve_forever()\n"
+                "if __name__ == '__main__':\n"
+                "    main()\n"
+            )
+        r = json.loads(Y.baslat(k7, 0, False, "oto"))
+        kontrol("betik modu seçildi", r.get("ok") and r.get("tur") == "betik", r)
+        if r.get("ok"):
+            kod, govde = get(f"http://127.0.0.1:{r['port']}/")
+            kontrol("betik cevap verdi", kod == 200 and b"betik-ok" in govde, govde)
+            Y.durdur()
+            kontrol("durdur betigin sunucusunu kapattı", Y.saglik(r["port"]) == "0")
+
+        # PORT'u yok sayıp sabit port kullanan betik → gerçek port bulunmalı
+        k8 = os.path.join(kok, "sabitport")
+        os.makedirs(k8, exist_ok=True)
+        with open(os.path.join(k8, "app.py"), "w") as f:
+            f.write(
+                "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n"
+                "class I(BaseHTTPRequestHandler):\n"
+                "    def do_GET(self):\n"
+                "        self.send_response(200)\n"
+                "        self.end_headers()\n"
+                "        self.wfile.write(b'sabit')\n"
+                "    def log_message(self, *a):\n"
+                "        pass\n"
+                "if __name__ == '__main__':\n"
+                "    ThreadingHTTPServer(('127.0.0.1', 8355), I).serve_forever()\n"
+            )
+        r = json.loads(Y.baslat(k8, 0, False, "betik"))
+        kontrol("sabit portlu betik bulundu", r.get("ok") and r.get("port") == 8355, r)
+        Y.durdur()
+
+        # hemen ölen betik → anlaşılır hata
+        k9 = os.path.join(kok, "olen")
+        os.makedirs(k9, exist_ok=True)
+        with open(os.path.join(k9, "app.py"), "w") as f:
+            f.write("raise RuntimeError('acilista patladi')\nif __name__ == '__main__':\n    pass\n")
+        r = json.loads(Y.baslat(k9, 0, False, "betik"))
+        kontrol("ölen betik hata verdi", r.get("ok") is False, r)
+
         # ---------------------------------------------------------- log
         print("log ve python bilgisi")
         kontrol("python_bilgi json", "surum" in json.loads(Y.python_bilgi()))

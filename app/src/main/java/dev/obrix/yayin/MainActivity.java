@@ -91,6 +91,7 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
         turler.add("Otomatik algıla");
         turler.add("HTML sayfası");
         turler.add("Python (Flask / WSGI)");
+        turler.add("Python betiği (kendi sunucusu)");
         ArrayAdapter<String> adaptor = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item, turler);
         turSecici.setAdapter(adaptor);
@@ -201,6 +202,8 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
                 return "html";
             case 2:
                 return "python";
+            case 3:
+                return "betik";
             default:
                 return "oto";
         }
@@ -256,16 +259,20 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
         yenionionDugmesi.setOnClickListener(v -> yeniOnionSor());
         findViewById(R.id.ornek).setOnClickListener(v -> {
             String mevcut = kodKutusu.getText().toString().trim();
-            String[] secenekler = {"HTML örneği", "Python örneği"};
+            String[] secenekler = {"HTML örneği", "Python örneği (Flask)",
+                    "Python betiği (kendi sunucusu)"};
             new AlertDialog.Builder(this)
                     .setTitle("Örnek yükle")
                     .setItems(secenekler, (d, i) -> {
                         if (i == 0) {
                             kodKutusu.setText(ORNEK_HTML);
                             turSecici.setSelection(1);
-                        } else {
+                        } else if (i == 1) {
                             kodKutusu.setText(ORNEK_PYTHON);
                             turSecici.setSelection(2);
+                        } else {
+                            kodKutusu.setText(ORNEK_BETIK);
+                            turSecici.setSelection(3);
                         }
                         kaydet();
                     })
@@ -392,7 +399,8 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
                 f.delete();
             }
         }
-        boolean pythonMu = "python".equals(tur) || ("oto".equals(tur) && pythonGorunuyorMu(kod));
+        boolean pythonMu = "python".equals(tur) || "betik".equals(tur)
+                || ("oto".equals(tur) && pythonGorunuyorMu(kod));
         File hedef = new File(klasor, pythonMu ? "app.py" : "index.html");
         try (FileOutputStream f = new FileOutputStream(hedef)) {
             f.write(kod.getBytes(StandardCharsets.UTF_8));
@@ -639,4 +647,28 @@ public class MainActivity extends Activity implements Durum.Dinleyici {
                     + "    <p>Bu bir Flask uygulaması.</p>\n"
                     + "    <p><a style='color:#58a6ff' href='/api'>/api</a></p></body></html>\"\"\"\n\n"
                     + "@app.route(\"/api\")\ndef api():\n    return {\"durum\": \"tamam\"}\n";
+
+    private static final String ORNEK_BETIK =
+            "# Kendi sunucusunu açan betik örneği.\n"
+                    + "# Uygulama PORT/HOST ortam değişkenlerini verir, sen bunları oku.\n"
+                    + "import os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n"
+                    + "PORT = int(os.environ.get(\"PORT\", \"8080\"))\n"
+                    + "HOST = os.environ.get(\"HOST\", \"0.0.0.0\")\n\n"
+                    + "SAYFA = \"\"\"<!doctype html><html lang='tr'><head><meta charset='utf-8'>\n"
+                    + "<meta name='viewport' content='width=device-width,initial-scale=1'>\n"
+                    + "<title>Betik</title></head>\n"
+                    + "<body style='background:#0e1116;color:#d7dee7;font:16px system-ui;padding:2rem'>\n"
+                    + "<h1>Kendi sunucum</h1><p>Bu sayfa betiğin içinden geliyor.</p></body></html>\"\"\"\n\n"
+                    + "class Isleyici(BaseHTTPRequestHandler):\n"
+                    + "    def do_GET(self):\n"
+                    + "        govde = SAYFA.encode()\n"
+                    + "        self.send_response(200)\n"
+                    + "        self.send_header(\"Content-Type\", \"text/html; charset=utf-8\")\n"
+                    + "        self.send_header(\"Content-Length\", str(len(govde)))\n"
+                    + "        self.end_headers()\n"
+                    + "        self.wfile.write(govde)\n\n"
+                    + "def main():\n"
+                    + "    print(f\"sunucu http://{HOST}:{PORT}\")\n"
+                    + "    ThreadingHTTPServer((HOST, PORT), Isleyici).serve_forever()\n\n"
+                    + "if __name__ == \"__main__\":\n    main()\n";
 }
